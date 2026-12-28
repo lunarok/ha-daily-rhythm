@@ -1,0 +1,6 @@
+# Update both lines together: the second follows the constraints of the
+# Home Assistant version that the first one installs.
+pytest-homeassistant-custom-component==0.13.375
+habluetooth==7.1.2
+holidays
+ruff

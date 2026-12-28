@@ -1,0 +1,227 @@
+{
+  "title": "Daily Rhythm",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Nouveau rythme",
+        "description": "Un rythme donne une heure de lever et une heure de coucher à un foyer, une pièce ou une personne.",
+        "data": { "name": "Nom", "parent": "Rythme parent" },
+        "data_description": {
+          "name": "Par exemple « Maison » ou « Chambre enfant ».",
+          "parent": "Ce rythme reprend les heures du parent, sauf ce que vous précisez ici."
+        }
+      },
+      "reconfigure": {
+        "title": "Modifier le rythme",
+        "data": { "name": "Nom", "parent": "Rythme parent" },
+        "data_description": {
+          "name": "Par exemple « Maison » ou « Chambre enfant ».",
+          "parent": "Ce rythme reprend les heures du parent, sauf ce que vous précisez ici."
+        }
+      },
+      "defaults": {
+        "title": "Heures par défaut",
+        "description": "Utilisées quand aucune règle de ce rythme ne s'applique. Avec un parent, laissez une heure vide pour suivre le parent, règles comprises.",
+        "data": { "wake_default": "Lever", "bed_default": "Coucher" },
+        "data_description": {
+          "bed_default": "Un coucher avant midi est après minuit, dans la nuit qui suit."
+        }
+      }
+    },
+    "error": { "default_required": "Obligatoire pour un rythme sans parent." },
+    "abort": { "reconfigure_successful": "Le rythme a été modifié." }
+  },
+  "config_subentries": {
+    "rule": {
+      "entry_type": "Règle",
+      "initiate_flow": { "user": "Ajouter une règle", "reconfigure": "Modifier la règle" },
+      "step": {
+        "user": {
+          "title": "Nouvelle règle",
+          "description": "Les règles sont lues dans l'ordre. La première qui s'applique donne l'heure.",
+          "data": { "name": "Nom", "order": "Ordre", "applies_to": "Porte sur" },
+          "data_description": { "order": "Le plus petit nombre est lu en premier." }
+        },
+        "reconfigure": {
+          "title": "Modifier la règle",
+          "description": "Les règles sont lues dans l'ordre. La première qui s'applique donne l'heure.",
+          "data": { "name": "Nom", "order": "Ordre", "applies_to": "Porte sur" },
+          "data_description": { "order": "Le plus petit nombre est lu en premier." }
+        },
+        "conditions": {
+          "title": "Conditions",
+          "description": "Remplissez seulement les conditions utiles. Une règle sans condition s'applique toujours.",
+          "data": {
+            "match": "La règle s'applique quand",
+            "weekdays": "Jours de la semaine",
+            "workday_entity": "Capteur Jours ouvrés",
+            "workday_is": "Le jour est",
+            "calendar_entity": "Calendrier",
+            "calendar_is": "Dans le calendrier, ce jour-là",
+            "calendar_title": "Le titre de l'événement contient",
+            "date_from": "Du",
+            "date_to": "Au",
+            "state_entity": "Entité",
+            "state_value": "État attendu",
+            "state_attribute": "Attribut pour aujourd'hui",
+            "state_attribute_tomorrow": "Attribut pour demain"
+          },
+          "data_description": {
+            "workday_is": "Utilisé seulement avec un capteur Jours ouvrés.",
+            "calendar_is": "Utilisé seulement avec un calendrier.",
+            "calendar_title": "Laissez vide pour accepter tout événement.",
+            "date_to": "Ce jour est inclus.",
+            "state_entity": "Un état n'est connu que pour aujourd'hui, sauf si un attribut le donne pour demain.",
+            "state_value": "Par exemple on, off ou home. True équivaut à on, false à off.",
+            "state_attribute": "Laissez vide pour lire l'état lui-même.",
+            "state_attribute_tomorrow": "Attribut qui donne déjà la valeur de demain, par exemple fasting_tomorrow."
+          }
+        },
+        "wake": {
+          "title": "Heure de lever",
+          "description": "Indiquez soit une heure fixe, soit des entités qui en donnent une.",
+          "data": {
+            "time": "Heure fixe",
+            "time_entities": "Entités donnant l'heure",
+            "offset": "Décalage",
+            "event_title": "Le titre de l'événement contient",
+            "any_day": "Accepter l'heure d'un autre jour"
+          },
+          "data_description": {
+            "time_entities": "La première qui donne une heure pour le jour est utilisée. Pour un calendrier, c'est le début du premier événement du jour, hors événements sur la journée entière.",
+            "offset": "Minutes ajoutées à l'heure de l'entité. Un nombre négatif avance l'heure.",
+            "event_title": "Pour les calendriers. Laissez vide pour accepter tout événement.",
+            "any_day": "Si une entité ne donne que la date et l'heure d'un autre jour, garder son heure. Convient aux heures qui changent peu d'un jour à l'autre."
+          }
+        },
+        "bed": {
+          "title": "Heure de coucher",
+          "description": "Indiquez soit une heure fixe, soit des entités qui en donnent une. Un coucher avant midi est après minuit, dans la nuit qui suit.",
+          "data": {
+            "evaluated_day": "Jour regardé",
+            "time": "Heure fixe",
+            "time_entities": "Entités donnant l'heure",
+            "offset": "Décalage",
+            "event_title": "Le titre de l'événement contient",
+            "any_day": "Accepter l'heure d'un autre jour"
+          },
+          "data_description": {
+            "evaluated_day": "Les conditions et les entités sont lues pour ce jour. Choisissez le lendemain pour « la veille d'un jour d'école ».",
+            "time_entities": "La première qui donne une heure pour le jour est utilisée. Pour un calendrier, c'est le début du premier événement du jour, hors événements sur la journée entière.",
+            "offset": "Minutes ajoutées à l'heure de l'entité. Un nombre négatif avance l'heure.",
+            "event_title": "Pour les calendriers. Laissez vide pour accepter tout événement.",
+            "any_day": "Si une entité ne donne que la date et l'heure d'un autre jour, garder son heure. Convient aux heures qui changent peu d'un jour à l'autre."
+          }
+        }
+      },
+      "error": {
+        "dates_reversed": "Cette date est avant la date de début.",
+        "state_required": "Indiquez l'état attendu.",
+        "one_time_source": "Indiquez soit une heure fixe, soit des entités, pas les deux.",
+        "state_next_day": "La condition d'état ne connaît qu'aujourd'hui. Ajoutez un attribut pour demain, ou choisissez le jour même."
+      },
+      "abort": { "reconfigure_successful": "La règle a été modifiée." }
+    }
+  },
+  "selector": {
+    "applies_to": {
+      "options": { "wake": "Lever", "bed": "Coucher", "both": "Lever et coucher" }
+    },
+    "match": {
+      "options": { "all": "Toutes les conditions sont remplies", "any": "Au moins une condition est remplie" }
+    },
+    "weekdays": {
+      "options": {
+        "mon": "Lundi",
+        "tue": "Mardi",
+        "wed": "Mercredi",
+        "thu": "Jeudi",
+        "fri": "Vendredi",
+        "sat": "Samedi",
+        "sun": "Dimanche"
+      }
+    },
+    "workday_is": { "options": { "workday": "Ouvré", "day_off": "Non ouvré" } },
+    "calendar_is": {
+      "options": { "event": "Un événement est en cours", "no_event": "Aucun événement n'est en cours" }
+    },
+    "evaluated_day": { "options": { "same_day": "Jour même", "next_day": "Lendemain" } }
+  },
+  "entity": {
+    "binary_sensor": { "night": { "name": "Nuit" } },
+    "sensor": {
+      "wake": {
+        "name": "Lever",
+        "state_attributes": {
+          "time": { "name": "Heure" },
+          "reason": {
+            "name": "Origine",
+            "state": { "override": "Exception", "rule": "Règle", "default": "Heure par défaut" }
+          },
+          "rule": { "name": "Règle" },
+          "rhythm": { "name": "Rythme" },
+          "skipped_rules": { "name": "Règles ignorées" }
+        }
+      },
+      "bed": {
+        "name": "Coucher",
+        "state_attributes": {
+          "time": { "name": "Heure" },
+          "reason": {
+            "name": "Origine",
+            "state": { "override": "Exception", "rule": "Règle", "default": "Heure par défaut" }
+          },
+          "rule": { "name": "Règle" },
+          "rhythm": { "name": "Rythme" },
+          "skipped_rules": { "name": "Règles ignorées" }
+        }
+      },
+      "rule": {
+        "name": "Règle en vigueur",
+        "state": { "override": "Exception", "default": "Heure par défaut" }
+      }
+    }
+  },
+  "exceptions": {
+    "rhythm_not_found": { "message": "Ce rythme n'existe pas ou n'est pas chargé." }
+  },
+  "issues": {
+    "missing_entities": {
+      "title": "{rhythm} : des entités n'existent plus",
+      "description": "Des règles du rythme {rhythm} utilisent des entités qui n'existent plus : {entities}. Ces règles peuvent être ignorées. Modifiez-les dans les paramètres de l'intégration."
+    },
+    "missing_parent": {
+      "title": "{rhythm} : le rythme parent n'existe plus",
+      "description": "Le rythme {rhythm} héritait d'un rythme qui a été supprimé. Reconfigurez-le pour choisir un autre parent ou définir ses heures par défaut."
+    }
+  },
+  "services": {
+    "get_schedule": {
+      "name": "Obtenir les horaires",
+      "description": "Renvoie le lever, le coucher et la règle appliquée pour une plage de jours.",
+      "fields": {
+        "config_entry_id": { "name": "Rythme", "description": "Le rythme à lire." },
+        "start_date": { "name": "Premier jour", "description": "Aujourd'hui si vide." },
+        "days": { "name": "Nombre de jours", "description": "De 1 à 31." }
+      }
+    },
+    "set_override": {
+      "name": "Définir une exception",
+      "description": "Fixe le lever, le coucher ou les deux pour un jour, avant toutes les règles.",
+      "fields": {
+        "config_entry_id": { "name": "Rythme", "description": "Le rythme à modifier." },
+        "date": { "name": "Jour", "description": "Le jour de l'exception." },
+        "wake": { "name": "Lever", "description": "Heure de lever ce jour-là." },
+        "bed": { "name": "Coucher", "description": "Heure de coucher le soir de ce jour. Avant midi, elle est après minuit." }
+      }
+    },
+    "clear_override": {
+      "name": "Annuler une exception",
+      "description": "Revient aux règles.",
+      "fields": {
+        "config_entry_id": { "name": "Rythme", "description": "Le rythme à modifier." },
+        "date": { "name": "Jour", "description": "Le jour à libérer. Toutes les exceptions du rythme si vide." }
+      }
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "domain": "daily_rhythm",
+  "name": "Daily Rhythm",
+  "after_dependencies": ["calendar", "workday"],
+  "codeowners": ["@lunarok"],
+  "config_flow": true,
+  "documentation": "https://github.com/lunarok/ha-daily-rhythm",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/lunarok/ha-daily-rhythm/issues",
+  "version": "0.1.0"
+}
