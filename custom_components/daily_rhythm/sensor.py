@@ -10,7 +10,7 @@ from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .coordinator import RhythmConfigEntry, RhythmCoordinator, describe
+from .coordinator import RhythmConfigEntry, RhythmCoordinator, describe, describe_source
 from .engine import Kind
 from .entity import RhythmEntity
 
@@ -68,3 +68,10 @@ class RhythmRuleSensor(RhythmEntity, SensorEntity):
         if (change := self.coordinator.data.next_change) is None:
             return None
         return change.rule or change.reason
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        """Return the source of the time, and the limit applied."""
+        if (change := self.coordinator.data.next_change) is None:
+            return None
+        return describe_source(change)

@@ -6,6 +6,8 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from custom_components.daily_rhythm.engine import (
+    Bound,
+    Combine,
     Conditions,
     EntityValue,
     Event,
@@ -285,6 +287,127 @@ def test_evening_moment_past_midnight() -> None:
     data = snap(entities={"sensor.x": EntityValue("2026-06-02 00:20:00")})
     home = rhythm(rule(bed=entity_time("sensor.x")))
     assert resolve(home, Kind.BED, MONDAY, data).moment == at(TUESDAY, 0, 20)
+
+
+DAWN = "sensor.dawn"
+SUNSET = "sensor.sunset"
+
+
+@pytest.mark.parametrize(
+    ("combine", "source", "moment"),
+    [
+        (Combine.EARLIEST, DAWN, at(MONDAY, 5, 30)),
+        (Combine.LATEST, "time.alarm", at(MONDAY, 7, 30)),
+    ],
+)
+def test_earliest_and_latest(combine: Combine, source: str, moment: datetime) -> None:
+    """All sources compare, the unavailable ones left out."""
+    data = snap(
+        entities={
+            "time.alarm": EntityValue("08:00:00"),
+            DAWN: EntityValue("2026-06-01 06:00:00"),
+        }
+    )
+    spec = entity_time(
+        "sensor.gone", "time.alarm", DAWN, fixed=time(7), combine=combine, minutes=-30
+    )
+    found = resolve(rhythm(rule(wake=spec)), Kind.WAKE, MONDAY, data)
+    assert (found.source, found.moment) == (source, moment)
+    # The shift applies to each source, the fixed time included.
+    assert {item.source: item.moment for item in found.candidates} == {
+        "time": at(MONDAY, 6, 30),
+        "sensor.gone": None,
+        "time.alarm": at(MONDAY, 7, 30),
+        DAWN: at(MONDAY, 5, 30),
+    }
+    # The missing source could change the answer.
+    assert not found.reliable
+
+
+def test_combined_without_any_source() -> None:
+    """Without a time to compare, the rule is skipped, limits or not."""
+    spec = entity_time(DAWN, combine=Combine.LATEST, not_before=time(6))
+    found = resolve(rhythm(rule(wake=spec)), Kind.WAKE, MONDAY, snap())
+    assert found.reason is Reason.DEFAULT
+    assert found.source is None
+    assert found.skipped[0].problem is Problem.TIME_UNAVAILABLE
+
+
+def test_first_keeps_the_fixed_time() -> None:
+    """A fixed time goes first and is not shifted, unless sources are compared."""
+    data = snap(entities={"time.alarm": EntityValue("05:00:00")})
+    spec = entity_time("time.alarm", fixed=time(7), minutes=-60)
+    found = resolve(rhythm(rule(wake=spec)), Kind.WAKE, MONDAY, data)
+    assert (found.source, found.moment) == ("time", at(MONDAY, 7))
+
+
+def test_first_prefers_the_day_itself() -> None:
+    """A time borrowed from another day comes after a time for the day."""
+    data = snap(
+        entities={
+            DAWN: EntityValue("2026-06-01 05:00:00"),
+            "sensor.tomorrow": EntityValue("2026-06-02 04:59:00"),
+        }
+    )
+    home = rhythm(rule(wake=entity_time(DAWN, "sensor.tomorrow", any_day=True)))
+    found = resolve(home, Kind.WAKE, TUESDAY, data)
+    assert (found.source, found.moment) == ("sensor.tomorrow", at(TUESDAY, 4, 59))
+    assert resolve(home, Kind.WAKE, SATURDAY, data).source == DAWN
+
+
+@pytest.mark.parametrize(
+    ("combine", "moment"),
+    [(Combine.EARLIEST, at(MONDAY, 23)), (Combine.LATEST, at(TUESDAY, 0, 30))],
+)
+def test_compare_bedtimes_around_midnight(combine: Combine, moment: datetime) -> None:
+    """Half past midnight is later than eleven in the evening."""
+    data = snap(entities={"sensor.x": EntityValue("2026-06-02 00:30:00")})
+    spec = entity_time("sensor.x", fixed=time(23), combine=combine)
+    found = resolve(rhythm(rule(bed=spec)), Kind.BED, MONDAY, data)
+    assert found.moment == moment
+
+
+@pytest.mark.parametrize(
+    ("value", "limits", "expected", "bounded"),
+    [
+        ("04:30", {"not_before": time(6)}, (6, 0), Bound.NOT_BEFORE),
+        ("06:30", {"not_before": time(6)}, (6, 30), None),
+        ("09:40", {"not_after": time(9)}, (9, 0), Bound.NOT_AFTER),
+        ("04:30", {"not_before": time(6), "not_after": time(9)}, (6, 0), "not_before"),
+        ("09:40", {"not_before": time(6), "not_after": time(9)}, (9, 0), "not_after"),
+        ("09:00", {"not_before": time(6), "not_after": time(9)}, (9, 0), None),
+    ],
+)
+def test_limits(value, limits, expected, bounded) -> None:
+    """Limits correct the result and say so."""
+    data = snap(entities={"time.x": EntityValue(value)})
+    home = rhythm(rule(wake=entity_time("time.x", **limits)))
+    found = resolve(home, Kind.WAKE, MONDAY, data)
+    assert found.moment == at(MONDAY, *expected)
+    assert found.bounded == bounded
+
+
+def test_limits_apply_after_the_shift() -> None:
+    """A limit is not shifted, even when the shift leaves the day."""
+    data = snap(entities={"time.x": EntityValue("00:30")})
+    home = rhythm(rule(wake=entity_time("time.x", minutes=-60, not_before=time(6))))
+    assert resolve(home, Kind.WAKE, MONDAY, data).moment == at(MONDAY, 6)
+
+
+@pytest.mark.parametrize(
+    ("value", "moment", "bounded"),
+    [
+        ("21:00", at(MONDAY, 22), Bound.NOT_BEFORE),
+        ("23:50", at(MONDAY, 23, 50), None),
+        ("01:15", at(TUESDAY, 0, 30), Bound.NOT_AFTER),
+    ],
+)
+def test_bedtime_limits(value: str, moment: datetime, bounded: Bound | None) -> None:
+    """A bedtime limit before noon is past midnight."""
+    data = snap(entities={"time.x": EntityValue(value)})
+    spec = entity_time("time.x", not_before=time(22), not_after=time(0, 30))
+    found = resolve(rhythm(rule(bed=spec)), Kind.BED, MONDAY, data)
+    assert (found.moment, found.bounded) == (moment, bounded)
 
 
 def test_clock_changes() -> None:

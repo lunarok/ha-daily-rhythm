@@ -35,6 +35,11 @@ CONF_TIME_ENTITIES: Final = "time_entities"
 CONF_OFFSET: Final = "offset"
 CONF_EVENT_TITLE: Final = "event_title"
 CONF_ANY_DAY: Final = "any_day"
+CONF_COMBINE: Final = "combine"
+# Section of the form. The rule keeps its two fields next to the others.
+CONF_BOUNDS: Final = "bounds"
+CONF_NOT_BEFORE: Final = "not_before"
+CONF_NOT_AFTER: Final = "not_after"
 
 APPLIES_BOTH: Final = "both"
 MATCH_ALL: Final = "all"

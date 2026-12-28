@@ -87,7 +87,7 @@ async def _get_schedule(call: ServiceCall) -> ServiceResponse:
             moment = resolution.moment
             item[kind.value] = {
                 "datetime": moment.isoformat() if moment else None,
-                **describe(resolution),
+                **describe(resolution, detailed=True),
             }
         days.append(item)
     return {"rhythm": coordinator.config_entry.title, "days": days}

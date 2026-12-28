@@ -41,7 +41,38 @@ Instead of a fixed time, choose one or more entities and a shift in minutes, neg
 - **Date and time** (sensor, `datetime`, `input_datetime`): used for the day it shows. To keep its time of day on other days, turn on **Accept a time from another day**.
 - **Time only** (`time`, `input_datetime`, a sensor such as `06:30`): used every day.
 
+With several entities, the first one that gives a time for the day is used. Their order only matters in this mode, **First available**.
+
 If no entity gives a time for the day, the rule is skipped and the next one is read.
+
+### Combine and limit times
+
+**Combine times** tells how to choose when there are several sources:
+
+| Choice | Resulting time |
+|---|---|
+| First available | the first entity that gives a time (default) |
+| Earliest | the earliest of all sources |
+| Latest | the latest of all sources |
+
+With the earliest or the latest:
+
+- the fixed time becomes a source like the others, filled in along with the entities;
+- a source without a time for the day is left out;
+- for a calendar, the first event of the day is always the one compared;
+- for the bedtime, 00:30 is later than 23:00.
+
+**The shift applies to each source before they are compared, the fixed time included.** With a shift of -60, a fixed time of 07:00 counts as 06:00. To compare with 07:00, enter 08:00, or use a limit instead, which is never shifted.
+
+The **limits** then correct the result: with **Not before** 06:00, a time of 04:30 becomes 06:00. They work with all three choices, and do not create a time: without a source, the rule is skipped. For the bedtime, a limit before noon is past midnight.
+
+| Need | Fixed time | Entities | Combine | Shift | Limits |
+|---|---|---|---|---|---|
+| Wake up at dawn or 7:00, whichever is earlier, but never before 6:00 | 07:00 | dawn sensor | Earliest | 0 | not before 06:00 |
+| Bedtime at sunset or 22:00, whichever is later | 22:00 | sunset sensor | Latest | 0 | |
+| Wake up one hour before the first event, between 6:30 and 9:00 | | calendar | First available | -60 | not before 06:30, not after 09:00 |
+
+A dawn or sunset sensor often gives only the next date. Turn on **Accept a time from another day** for it to count on the following days too.
 
 ### Day to look at for the bedtime
 
@@ -87,7 +118,11 @@ The wake-up and bedtime sensors have these attributes:
 | `reason` | `override`, `rule` or `default` |
 | `rule` | name of the rule |
 | `rhythm` | rhythm that gave the time, itself or a parent |
+| `source` | entity that gave the time of the rule, or `time` for the fixed time |
+| `bounded` | `not_before` or `not_after` if a limit corrected the time, otherwise absent |
 | `skipped_rules` | rules skipped, and why |
+
+The "Rule in effect" sensor also has `source` and `bounded`.
 
 Reasons: `condition_unavailable` (a condition cannot be read), `time_unavailable` (a time entity cannot be read), `no_time` (no time for that day).
 
@@ -103,6 +138,8 @@ data:
   config_entry_id: RHYTHM_ID
   days: 14
 ```
+
+When a rule gives the time, the response also has `candidates`: the time of each source, after the shift and before the limits. It is empty for a source without a time that day.
 
 Get up earlier on one day, then go back to the rules:
 

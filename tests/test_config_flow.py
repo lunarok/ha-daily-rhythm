@@ -140,6 +140,73 @@ async def test_rule(hass: HomeAssistant) -> None:
     }
 
 
+async def test_combined_and_limited(hass: HomeAssistant) -> None:
+    """Sources can be compared and limited, and the limits come back."""
+    home = await add_home(hass)
+    flow = hass.config_entries.subentries
+    result = await flow.async_init(
+        (home.entry_id, "rule"), context={"source": SOURCE_USER}
+    )
+    flow_id = result["flow_id"]
+    await flow.async_configure(
+        flow_id, {"name": "Dawn", "order": 10, "applies_to": "both"}
+    )
+    result = await flow.async_configure(flow_id, CONDITIONS)
+    assert result["data_schema"].schema["bounds"].options["collapsed"]
+
+    both = {"time": "07:00:00", "time_entities": ["sensor.dawn"], "offset": -10}
+    result = await flow.async_configure(flow_id, both)
+    assert result["errors"] == {"base": "one_time_source"}
+    both["combine"] = "earliest"
+    limits = {"not_before": "09:00:00", "not_after": "06:00:00"}
+    result = await flow.async_configure(flow_id, {**both, "bounds": limits})
+    assert result["errors"] == {"base": "bounds_reversed"}
+    limits = {"not_before": "06:00:00", "not_after": "09:00:00"}
+    result = await flow.async_configure(flow_id, {**both, "bounds": limits})
+    assert result["step_id"] == "bed"
+
+    bed = {"time": "22:00:00", "evaluated_day": "same_day"}
+    limits = {"not_before": "00:30:00", "not_after": "21:00:00"}
+    result = await flow.async_configure(flow_id, {**bed, "bounds": limits})
+    assert result["errors"] == {"base": "bounds_reversed"}
+    limits = {"not_before": "21:00:00", "not_after": "00:30:00"}
+    result = await flow.async_configure(flow_id, {**bed, "bounds": limits})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    (rule,) = home.subentries.values()
+    assert rule.data["wake"] == {
+        "time": "07:00:00",
+        "time_entities": ["sensor.dawn"],
+        "combine": "earliest",
+        "offset": -10,
+        "any_day": False,
+        "not_before": "06:00:00",
+        "not_after": "09:00:00",
+    }
+    assert rule.data["bed"] == {**bed, **limits}
+
+    result = await flow.async_init(
+        (home.entry_id, "rule"),
+        context={"source": SOURCE_RECONFIGURE, "subentry_id": rule.subentry_id},
+    )
+    flow_id = result["flow_id"]
+    await flow.async_configure(
+        flow_id, {"name": "Dawn", "order": 10, "applies_to": "wake"}
+    )
+    result = await flow.async_configure(flow_id, CONDITIONS)
+    bounds = result["data_schema"].schema["bounds"]
+    assert not bounds.options["collapsed"]
+    assert {
+        str(key): key.description["suggested_value"] for key in bounds.schema.schema
+    } == {"not_before": "06:00:00", "not_after": "09:00:00"}
+    # Emptied limits go away.
+    result = await flow.async_configure(flow_id, {"time": "08:00:00", "bounds": {}})
+    assert result["reason"] == "reconfigure_successful"
+    await hass.async_block_till_done()
+    (rule,) = home.subentries.values()
+    assert rule.data["wake"] == {"time": "08:00:00"}
+
+
 def _keys(value, prefix=""):
     if isinstance(value, dict):
         return {

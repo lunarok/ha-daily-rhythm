@@ -17,11 +17,14 @@ from .const import (
     CONF_CALENDAR_ENTITY,
     CONF_CALENDAR_IS,
     CONF_CALENDAR_TITLE,
+    CONF_COMBINE,
     CONF_DATE_FROM,
     CONF_DATE_TO,
     CONF_EVALUATED_DAY,
     CONF_EVENT_TITLE,
     CONF_MATCH,
+    CONF_NOT_AFTER,
+    CONF_NOT_BEFORE,
     CONF_OFFSET,
     CONF_ORDER,
     CONF_PARENT,
@@ -43,7 +46,7 @@ from .const import (
     WEEKDAYS,
     WORKDAY_ON,
 )
-from .engine import Conditions, Kind, Rhythm, Rule, TimeSpec
+from .engine import Combine, Conditions, Kind, Rhythm, Rule, TimeSpec
 
 type Overrides = dict[date, dict[Kind, time]]
 
@@ -91,13 +94,18 @@ def workday_entities(entry: ConfigEntry) -> set[str]:
 
 
 def _build_spec(data: Mapping[str, Any]) -> TimeSpec:
-    fixed = data.get(CONF_TIME)
+    def as_time(key: str) -> time | None:
+        return time.fromisoformat(value) if (value := data.get(key)) else None
+
     return TimeSpec(
-        fixed=time.fromisoformat(fixed) if fixed else None,
+        fixed=as_time(CONF_TIME),
         entities=tuple(data.get(CONF_TIME_ENTITIES, [])),
         offset=timedelta(minutes=data.get(CONF_OFFSET, 0)),
         event_title=data.get(CONF_EVENT_TITLE, ""),
         any_day=data.get(CONF_ANY_DAY, False),
+        combine=Combine(data.get(CONF_COMBINE, Combine.FIRST)),
+        not_before=as_time(CONF_NOT_BEFORE),
+        not_after=as_time(CONF_NOT_AFTER),
     )
 
 
