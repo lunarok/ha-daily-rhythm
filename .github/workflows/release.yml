@@ -1,0 +1,31 @@
+name: Release
+
+# Each merged pull request brings a new version, published here.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Publish the version of the manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(python3 scripts/release_notes.py version)"
+          python3 scripts/release_notes.py > "$RUNNER_TEMP/notes.md"
+          if gh release view "v$version" >/dev/null 2>&1; then
+            echo "::error::v$version already exists: this merge did not raise the version."
+            exit 1
+          fi
+          gh release create "v$version" --target "$GITHUB_SHA" \
+            --title "v$version" --notes-file "$RUNNER_TEMP/notes.md"

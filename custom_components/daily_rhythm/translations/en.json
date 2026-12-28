@@ -1,0 +1,227 @@
+{
+  "title": "Daily Rhythm",
+  "config": {
+    "step": {
+      "user": {
+        "title": "New rhythm",
+        "description": "A rhythm gives a wake-up time and a bedtime to a household, a room or a person.",
+        "data": { "name": "Name", "parent": "Parent rhythm" },
+        "data_description": {
+          "name": "For example \"Home\" or \"Child's bedroom\".",
+          "parent": "This rhythm takes its times from the parent, except for what you set here."
+        }
+      },
+      "reconfigure": {
+        "title": "Change the rhythm",
+        "data": { "name": "Name", "parent": "Parent rhythm" },
+        "data_description": {
+          "name": "For example \"Home\" or \"Child's bedroom\".",
+          "parent": "This rhythm takes its times from the parent, except for what you set here."
+        }
+      },
+      "defaults": {
+        "title": "Default times",
+        "description": "Used when no rule of this rhythm applies. With a parent, leave a time empty to follow the parent, its rules included.",
+        "data": { "wake_default": "Wake-up", "bed_default": "Bedtime" },
+        "data_description": {
+          "bed_default": "A bedtime before noon is past midnight, during the following night."
+        }
+      }
+    },
+    "error": { "default_required": "Required for a rhythm without a parent." },
+    "abort": { "reconfigure_successful": "The rhythm has been changed." }
+  },
+  "config_subentries": {
+    "rule": {
+      "entry_type": "Rule",
+      "initiate_flow": { "user": "Add a rule", "reconfigure": "Change the rule" },
+      "step": {
+        "user": {
+          "title": "New rule",
+          "description": "Rules are read in order. The first one that applies gives the time.",
+          "data": { "name": "Name", "order": "Order", "applies_to": "Applies to" },
+          "data_description": { "order": "The lowest number is read first." }
+        },
+        "reconfigure": {
+          "title": "Change the rule",
+          "description": "Rules are read in order. The first one that applies gives the time.",
+          "data": { "name": "Name", "order": "Order", "applies_to": "Applies to" },
+          "data_description": { "order": "The lowest number is read first." }
+        },
+        "conditions": {
+          "title": "Conditions",
+          "description": "Fill in only the conditions you need. A rule without any condition always applies.",
+          "data": {
+            "match": "The rule applies when",
+            "weekdays": "Days of the week",
+            "workday_entity": "Workday sensor",
+            "workday_is": "The day is",
+            "calendar_entity": "Calendar",
+            "calendar_is": "In the calendar, that day",
+            "calendar_title": "Event title contains",
+            "date_from": "From",
+            "date_to": "Until",
+            "state_entity": "Entity",
+            "state_value": "Expected state",
+            "state_attribute": "Attribute for today",
+            "state_attribute_tomorrow": "Attribute for tomorrow"
+          },
+          "data_description": {
+            "workday_is": "Only used with a Workday sensor.",
+            "calendar_is": "Only used with a calendar.",
+            "calendar_title": "Leave empty to accept any event.",
+            "date_to": "This day is included.",
+            "state_entity": "A state is only known for today, unless an attribute gives it for tomorrow.",
+            "state_value": "For example on, off or home. True and on are the same, false and off too.",
+            "state_attribute": "Leave empty to read the state itself.",
+            "state_attribute_tomorrow": "Attribute that already gives tomorrow's value, for example fasting_tomorrow."
+          }
+        },
+        "wake": {
+          "title": "Wake-up time",
+          "description": "Give either a fixed time, or entities that provide one.",
+          "data": {
+            "time": "Fixed time",
+            "time_entities": "Entities giving the time",
+            "offset": "Shift",
+            "event_title": "Event title contains",
+            "any_day": "Accept a time from another day"
+          },
+          "data_description": {
+            "time_entities": "The first one that gives a time for the day is used. For a calendar, this is the start of the first event of the day, all-day events excluded.",
+            "offset": "Minutes added to the time of the entity. Use a negative number for earlier.",
+            "event_title": "For calendars. Leave empty to accept any event.",
+            "any_day": "If an entity only gives the date and time of another day, keep its time of day. Suits times that change little from one day to the next."
+          }
+        },
+        "bed": {
+          "title": "Bedtime",
+          "description": "Give either a fixed time, or entities that provide one. A bedtime before noon is past midnight, during the following night.",
+          "data": {
+            "evaluated_day": "Day to look at",
+            "time": "Fixed time",
+            "time_entities": "Entities giving the time",
+            "offset": "Shift",
+            "event_title": "Event title contains",
+            "any_day": "Accept a time from another day"
+          },
+          "data_description": {
+            "evaluated_day": "Conditions and entities are read for this day. Choose the next day for \"the evening before a school day\".",
+            "time_entities": "The first one that gives a time for the day is used. For a calendar, this is the start of the first event of the day, all-day events excluded.",
+            "offset": "Minutes added to the time of the entity. Use a negative number for earlier.",
+            "event_title": "For calendars. Leave empty to accept any event.",
+            "any_day": "If an entity only gives the date and time of another day, keep its time of day. Suits times that change little from one day to the next."
+          }
+        }
+      },
+      "error": {
+        "dates_reversed": "This date is before the start date.",
+        "state_required": "Enter the expected state.",
+        "one_time_source": "Give either a fixed time or entities, not both.",
+        "state_next_day": "The state condition only knows today. Add an attribute for tomorrow, or choose the same day."
+      },
+      "abort": { "reconfigure_successful": "The rule has been changed." }
+    }
+  },
+  "selector": {
+    "applies_to": {
+      "options": { "wake": "Wake-up", "bed": "Bedtime", "both": "Wake-up and bedtime" }
+    },
+    "match": {
+      "options": { "all": "All conditions are met", "any": "At least one condition is met" }
+    },
+    "weekdays": {
+      "options": {
+        "mon": "Monday",
+        "tue": "Tuesday",
+        "wed": "Wednesday",
+        "thu": "Thursday",
+        "fri": "Friday",
+        "sat": "Saturday",
+        "sun": "Sunday"
+      }
+    },
+    "workday_is": { "options": { "workday": "A workday", "day_off": "A day off" } },
+    "calendar_is": {
+      "options": { "event": "An event is in progress", "no_event": "No event is in progress" }
+    },
+    "evaluated_day": { "options": { "same_day": "Same day", "next_day": "Next day" } }
+  },
+  "entity": {
+    "binary_sensor": { "night": { "name": "Night" } },
+    "sensor": {
+      "wake": {
+        "name": "Wake-up",
+        "state_attributes": {
+          "time": { "name": "Time" },
+          "reason": {
+            "name": "Origin",
+            "state": { "override": "Override", "rule": "Rule", "default": "Default time" }
+          },
+          "rule": { "name": "Rule" },
+          "rhythm": { "name": "Rhythm" },
+          "skipped_rules": { "name": "Skipped rules" }
+        }
+      },
+      "bed": {
+        "name": "Bedtime",
+        "state_attributes": {
+          "time": { "name": "Time" },
+          "reason": {
+            "name": "Origin",
+            "state": { "override": "Override", "rule": "Rule", "default": "Default time" }
+          },
+          "rule": { "name": "Rule" },
+          "rhythm": { "name": "Rhythm" },
+          "skipped_rules": { "name": "Skipped rules" }
+        }
+      },
+      "rule": {
+        "name": "Rule in effect",
+        "state": { "override": "Override", "default": "Default time" }
+      }
+    }
+  },
+  "exceptions": {
+    "rhythm_not_found": { "message": "This rhythm does not exist or is not loaded." }
+  },
+  "issues": {
+    "missing_entities": {
+      "title": "{rhythm}: entities no longer exist",
+      "description": "Rules of the rhythm {rhythm} use entities that no longer exist: {entities}. These rules may be skipped. Change them in the integration's settings."
+    },
+    "missing_parent": {
+      "title": "{rhythm}: the parent rhythm no longer exists",
+      "description": "The rhythm {rhythm} inherited from a rhythm that has been deleted. Reconfigure it to choose another parent or to set its default times."
+    }
+  },
+  "services": {
+    "get_schedule": {
+      "name": "Get schedule",
+      "description": "Returns the wake-up time, the bedtime and the rule applied for a range of days.",
+      "fields": {
+        "config_entry_id": { "name": "Rhythm", "description": "The rhythm to read." },
+        "start_date": { "name": "First day", "description": "Today if empty." },
+        "days": { "name": "Number of days", "description": "From 1 to 31." }
+      }
+    },
+    "set_override": {
+      "name": "Set override",
+      "description": "Sets the wake-up time, the bedtime or both for one day, over all rules.",
+      "fields": {
+        "config_entry_id": { "name": "Rhythm", "description": "The rhythm to change." },
+        "date": { "name": "Day", "description": "The day of the override." },
+        "wake": { "name": "Wake-up", "description": "Wake-up time for that day." },
+        "bed": { "name": "Bedtime", "description": "Bedtime on the evening of that day. Before noon, it is past midnight." }
+      }
+    },
+    "clear_override": {
+      "name": "Clear override",
+      "description": "Goes back to the rules.",
+      "fields": {
+        "config_entry_id": { "name": "Rhythm", "description": "The rhythm to change." },
+        "date": { "name": "Day", "description": "The day to clear. All overrides of the rhythm if empty." }
+      }
+    }
+  }
+}

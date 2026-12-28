@@ -1,0 +1,20 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "night": {
+        "default": "mdi:white-balance-sunny",
+        "state": { "on": "mdi:weather-night" }
+      }
+    },
+    "sensor": {
+      "bed": { "default": "mdi:weather-night" },
+      "rule": { "default": "mdi:calendar-clock" },
+      "wake": { "default": "mdi:weather-sunset-up" }
+    }
+  },
+  "services": {
+    "clear_override": { "service": "mdi:calendar-remove" },
+    "get_schedule": { "service": "mdi:calendar-clock" },
+    "set_override": { "service": "mdi:calendar-edit" }
+  }
+}
