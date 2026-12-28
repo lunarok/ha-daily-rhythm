@@ -363,16 +363,34 @@ class RhythmCoordinator(DataUpdateCoordinator[RhythmData]):
         ]
 
 
-def describe(resolution: Resolution) -> dict[str, object]:
+def _clock(moment: datetime | None) -> str | None:
+    return moment.strftime("%H:%M") if moment else None
+
+
+def describe_source(resolution: Resolution) -> dict[str, object]:
+    """Describe which source gave a time, and the limit applied if any."""
+    result: dict[str, object] = {"source": resolution.source}
+    if resolution.bounded:
+        result["bounded"] = resolution.bounded.value
+    return result
+
+
+def describe(resolution: Resolution, *, detailed: bool = False) -> dict[str, object]:
     """Describe a time for attributes and responses."""
-    moment = resolution.moment
-    return {
-        "time": moment.strftime("%H:%M") if moment else None,
+    result = {
+        "time": _clock(resolution.moment),
         "reason": resolution.reason.value if resolution.reason else None,
         "rule": resolution.rule,
         "rhythm": resolution.rhythm,
+        **describe_source(resolution),
         "skipped_rules": [
             {"rule": item.rule, "problem": item.problem.value}
             for item in resolution.skipped
         ],
     }
+    if detailed and resolution.candidates:
+        result["candidates"] = [
+            {"source": item.source, "time": _clock(item.moment)}
+            for item in resolution.candidates
+        ]
+    return result

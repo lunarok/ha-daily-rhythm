@@ -33,7 +33,10 @@ async def async_get_config_entry_diagnostics(
         "schedule": [
             {
                 "date": day.isoformat(),
-                **{kind.value: describe(item) for kind, item in times.items()},
+                **{
+                    kind.value: describe(item, detailed=True)
+                    for kind, item in times.items()
+                },
             }
             for day, times in schedule
         ],

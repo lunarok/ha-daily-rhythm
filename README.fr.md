@@ -8,6 +8,7 @@ Une intégration Home Assistant qui calcule l'heure de lever et l'heure de couch
 
 - **Règles ordonnées** : jours de la semaine, jours ouvrés, calendriers, dates, état d'une entité.
 - **Heures fixes ou variables** : 7 h, ou « une heure avant le premier cours », ou « 30 minutes avant l'aube ».
+- **Combiner et borner les heures** : « l'aube ou 7 h, le plus tôt, mais jamais avant 6 h » ([exemples](docs/guide.fr.md#combiner-et-borner-les-heures)).
 - **Héritage** : une pièce suit le foyer, sauf pour ce que vous précisez.
 - **Le lendemain compte** : un coucher plus tôt la veille d'un jour d'école.
 - **Exceptions** : un seul jour change, sans toucher aux règles.

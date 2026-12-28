@@ -266,6 +266,79 @@ async def test_workday(hass: HomeAssistant) -> None:
     ]
 
 
+async def test_combined_schedule(hass: HomeAssistant) -> None:
+    """The schedule explains each day, from a dated entity and a fixed time."""
+    hass.states.async_set("sensor.dawn", "2026-06-02T05:10:00+02:00")
+    wake = {
+        "time": "07:00:00",
+        "time_entities": ["sensor.dawn"],
+        "combine": "earliest",
+        "offset": 0,
+        "not_before": "06:00:00",
+    }
+    entry = await add_rhythm(
+        hass, rules=[rule("Dawn", wake={**wake, "any_day": False})]
+    )
+    other = await add_rhythm(
+        hass, "Room", rules=[rule("Dawn", wake={**wake, "any_day": True})]
+    )
+
+    async def wakes(entry):
+        result = await hass.services.async_call(
+            DOMAIN,
+            "get_schedule",
+            {"config_entry_id": entry.entry_id, "start_date": "2026-06-02", "days": 3},
+            blocking=True,
+            return_response=True,
+        )
+        return [day["wake"] for day in result["days"]]
+
+    first, second, _ = await wakes(entry)
+    assert (first["time"], first["source"]) == ("06:00", "sensor.dawn")
+    assert first["bounded"] == "not_before"
+    assert first["candidates"] == [
+        {"source": "time", "time": "07:00"},
+        {"source": "sensor.dawn", "time": "05:10"},
+    ]
+    assert (second["time"], second["source"]) == ("07:00", "time")
+    assert "bounded" not in second
+    assert second["candidates"][1] == {"source": "sensor.dawn", "time": None}
+    assert [day["source"] for day in await wakes(other)] == ["sensor.dawn"] * 3
+
+    attributes = hass.states.get("sensor.home_wake_up").attributes
+    assert attributes["source"] == "sensor.dawn"
+    assert attributes["bounded"] == "not_before"
+    assert "candidates" not in attributes
+    diagnostics = await async_get_config_entry_diagnostics(hass, entry)
+    assert diagnostics["schedule"][1]["wake"]["candidates"] == first["candidates"]
+
+    # The next change is the bedtime, given by the default time.
+    state = hass.states.get("sensor.home_rule_in_effect")
+    assert state.attributes["source"] is None
+    assert "bounded" not in state.attributes
+
+
+async def test_rule_sensor_source(hass: HomeAssistant) -> None:
+    """The rule sensor tells where the next change comes from."""
+    await add_rhythm(
+        hass,
+        rules=[
+            rule(
+                "Evening",
+                bed={
+                    "time": "23:00:00",
+                    "not_after": "22:00:00",
+                    "evaluated_day": "same_day",
+                },
+            )
+        ],
+    )
+    state = hass.states.get("sensor.home_rule_in_effect")
+    assert state.state == "Evening"
+    assert state.attributes["source"] == "time"
+    assert state.attributes["bounded"] == "not_after"
+
+
 async def test_override_and_inheritance(hass: HomeAssistant, hass_storage) -> None:
     """An override of the parent reaches the child, and is stored."""
     parent = await add_rhythm(hass)

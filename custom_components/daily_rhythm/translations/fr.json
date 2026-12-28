@@ -79,45 +79,76 @@
         },
         "wake": {
           "title": "Heure de lever",
-          "description": "Indiquez soit une heure fixe, soit des entités qui en donnent une.",
+          "description": "Indiquez une heure fixe ou des entités qui en donnent une. Pour comparer les deux, choisissez la plus tôt ou la plus tardive.",
           "data": {
             "time": "Heure fixe",
             "time_entities": "Entités donnant l'heure",
+            "combine": "Combinaison des heures",
             "offset": "Décalage",
             "event_title": "Le titre de l'événement contient",
             "any_day": "Accepter l'heure d'un autre jour"
           },
           "data_description": {
-            "time_entities": "La première qui donne une heure pour le jour est utilisée. Pour un calendrier, c'est le début du premier événement du jour, hors événements sur la journée entière.",
-            "offset": "Minutes ajoutées à l'heure de l'entité. Un nombre négatif avance l'heure.",
+            "time_entities": "Leur ordre ne compte qu'avec « La première disponible ». Pour un calendrier, c'est le début du premier événement du jour, hors événements sur la journée entière.",
+            "combine": "Comment choisir entre l'heure fixe et les entités : la première disponible, la plus tôt ou la plus tardive.",
+            "offset": "Minutes ajoutées à l'heure de chaque entité. Un nombre négatif avance l'heure. Avec la plus tôt ou la plus tardive, l'heure fixe est décalée aussi : 07:00 avec -60 compte pour 06:00.",
             "event_title": "Pour les calendriers. Laissez vide pour accepter tout événement.",
             "any_day": "Si une entité ne donne que la date et l'heure d'un autre jour, garder son heure. Convient aux heures qui changent peu d'un jour à l'autre."
+          },
+          "sections": {
+            "bounds": {
+              "name": "Bornes",
+              "data": {
+                "not_before": "Pas avant",
+                "not_after": "Pas après"
+              },
+              "data_description": {
+                "not_before": "L'heure retenue ne sera jamais plus tôt.",
+                "not_after": "L'heure retenue ne sera jamais plus tard."
+              }
+            }
           }
         },
         "bed": {
           "title": "Heure de coucher",
-          "description": "Indiquez soit une heure fixe, soit des entités qui en donnent une. Un coucher avant midi est après minuit, dans la nuit qui suit.",
+          "description": "Indiquez une heure fixe ou des entités qui en donnent une. Pour comparer les deux, choisissez la plus tôt ou la plus tardive. Un coucher avant midi est après minuit, dans la nuit qui suit.",
           "data": {
             "evaluated_day": "Jour regardé",
             "time": "Heure fixe",
             "time_entities": "Entités donnant l'heure",
+            "combine": "Combinaison des heures",
             "offset": "Décalage",
             "event_title": "Le titre de l'événement contient",
             "any_day": "Accepter l'heure d'un autre jour"
           },
           "data_description": {
             "evaluated_day": "Les conditions et les entités sont lues pour ce jour. Choisissez le lendemain pour « la veille d'un jour d'école ».",
-            "time_entities": "La première qui donne une heure pour le jour est utilisée. Pour un calendrier, c'est le début du premier événement du jour, hors événements sur la journée entière.",
-            "offset": "Minutes ajoutées à l'heure de l'entité. Un nombre négatif avance l'heure.",
+            "time_entities": "Leur ordre ne compte qu'avec « La première disponible ». Pour un calendrier, c'est le début du premier événement du jour, hors événements sur la journée entière.",
+            "combine": "Comment choisir entre l'heure fixe et les entités : la première disponible, la plus tôt ou la plus tardive.",
+            "offset": "Minutes ajoutées à l'heure de chaque entité. Un nombre négatif avance l'heure. Avec la plus tôt ou la plus tardive, l'heure fixe est décalée aussi : 07:00 avec -60 compte pour 06:00.",
             "event_title": "Pour les calendriers. Laissez vide pour accepter tout événement.",
             "any_day": "Si une entité ne donne que la date et l'heure d'un autre jour, garder son heure. Convient aux heures qui changent peu d'un jour à l'autre."
+          },
+          "sections": {
+            "bounds": {
+              "name": "Bornes",
+              "data": {
+                "not_before": "Pas avant",
+                "not_after": "Pas après"
+              },
+              "data_description": {
+                "not_before": "L'heure retenue ne sera jamais plus tôt.",
+                "not_after": "L'heure retenue ne sera jamais plus tard. Avant midi, la borne est après minuit."
+              }
+            }
           }
         }
       },
       "error": {
         "dates_reversed": "Cette date est avant la date de début.",
         "state_required": "Indiquez l'état attendu.",
-        "one_time_source": "Indiquez soit une heure fixe, soit des entités, pas les deux.",
+        "one_time_source": "Indiquez une heure fixe ou des entités. Pour utiliser les deux, choisissez la plus tôt ou la plus tardive.",
+        "bounds_reversed": "« Pas avant » doit précéder « Pas après ».",
         "state_next_day": "La condition d'état ne connaît qu'aujourd'hui. Ajoutez un attribut pour demain, ou choisissez le jour même."
       },
       "abort": { "reconfigure_successful": "La règle a été modifiée." }
@@ -145,6 +176,9 @@
     "calendar_is": {
       "options": { "event": "Un événement est en cours", "no_event": "Aucun événement n'est en cours" }
     },
+    "combine": {
+      "options": { "first": "La première disponible", "earliest": "La plus tôt", "latest": "La plus tardive" }
+    },
     "evaluated_day": { "options": { "same_day": "Jour même", "next_day": "Lendemain" } }
   },
   "entity": {
@@ -160,6 +194,11 @@
           },
           "rule": { "name": "Règle" },
           "rhythm": { "name": "Rythme" },
+          "source": { "name": "Source" },
+          "bounded": {
+            "name": "Borne appliquée",
+            "state": { "not_before": "Pas avant", "not_after": "Pas après" }
+          },
           "skipped_rules": { "name": "Règles ignorées" }
         }
       },
@@ -173,12 +212,24 @@
           },
           "rule": { "name": "Règle" },
           "rhythm": { "name": "Rythme" },
+          "source": { "name": "Source" },
+          "bounded": {
+            "name": "Borne appliquée",
+            "state": { "not_before": "Pas avant", "not_after": "Pas après" }
+          },
           "skipped_rules": { "name": "Règles ignorées" }
         }
       },
       "rule": {
         "name": "Règle en vigueur",
-        "state": { "override": "Exception", "default": "Heure par défaut" }
+        "state": { "override": "Exception", "default": "Heure par défaut" },
+        "state_attributes": {
+          "source": { "name": "Source" },
+          "bounded": {
+            "name": "Borne appliquée",
+            "state": { "not_before": "Pas avant", "not_after": "Pas après" }
+          }
+        }
       }
     }
   },
@@ -198,7 +249,7 @@
   "services": {
     "get_schedule": {
       "name": "Obtenir les horaires",
-      "description": "Renvoie le lever, le coucher et la règle appliquée pour une plage de jours.",
+      "description": "Renvoie le lever, le coucher, la règle appliquée et la source de l'heure pour une plage de jours.",
       "fields": {
         "config_entry_id": { "name": "Rythme", "description": "Le rythme à lire." },
         "start_date": { "name": "Premier jour", "description": "Aujourd'hui si vide." },

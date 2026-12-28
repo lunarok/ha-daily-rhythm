@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, time, timedelta, tzinfo
 from enum import StrEnum
 import re
@@ -11,6 +11,8 @@ from typing import Any
 
 NOON = time(12)
 ONE_DAY = timedelta(days=1)
+# Name of the fixed time among the sources. Entities all have a dot.
+FIXED_SOURCE = "time"
 _TIME = re.compile(r"^\d{1,2}:\d{2}(:\d{2})?$")
 _DATETIME = re.compile(r"^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}")
 
@@ -28,6 +30,21 @@ class Reason(StrEnum):
     OVERRIDE = "override"
     RULE = "rule"
     DEFAULT = "default"
+
+
+class Combine(StrEnum):
+    """How to choose between several sources."""
+
+    FIRST = "first"
+    EARLIEST = "earliest"
+    LATEST = "latest"
+
+
+class Bound(StrEnum):
+    """The limits of a time."""
+
+    NOT_BEFORE = "not_before"
+    NOT_AFTER = "not_after"
 
 
 class Problem(StrEnum):
@@ -59,13 +76,20 @@ class EntityValue:
 
 @dataclass(frozen=True, slots=True)
 class TimeSpec:
-    """A fixed time, or a time read from entities and shifted."""
+    """A fixed time, times read from entities, or both, and their limits.
+
+    The shift applies to each source. A fixed time chosen as the first
+    available source is the exception: it is taken as it is.
+    """
 
     fixed: time | None = None
     entities: tuple[str, ...] = ()
     offset: timedelta = timedelta()
     event_title: str = ""
     any_day: bool = False
+    combine: Combine = Combine.FIRST
+    not_before: time | None = None
+    not_after: time | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -136,6 +160,34 @@ class Skipped:
 
 
 @dataclass(frozen=True, slots=True)
+class Candidate:
+    """The time given by one source of a rule, if any."""
+
+    source: str
+    moment: datetime | None
+
+
+@dataclass(frozen=True, slots=True)
+class _Reading:
+    """What a source says about a day."""
+
+    moment: datetime | None
+    other_day: bool = False
+    readable: bool = True
+
+
+@dataclass(frozen=True, slots=True)
+class _Found:
+    """The time given by a rule."""
+
+    moment: datetime
+    source: str
+    bounded: Bound | None
+    candidates: tuple[Candidate, ...]
+    complete: bool
+
+
+@dataclass(frozen=True, slots=True)
 class Resolution:
     """The time found for one day, and where it comes from."""
 
@@ -144,11 +196,18 @@ class Resolution:
     rule: str | None = None
     rhythm: str | None = None
     skipped: tuple[Skipped, ...] = ()
+    source: str | None = None
+    bounded: Bound | None = None
+    candidates: tuple[Candidate, ...] = ()
+    # Whether all the sources to compare could be read.
+    complete: bool = True
 
     @property
     def reliable(self) -> bool:
         """Whether everything the rules needed could be read."""
-        return all(item.problem is Problem.NO_TIME for item in self.skipped)
+        return self.complete and all(
+            item.problem is Problem.NO_TIME for item in self.skipped
+        )
 
 
 def parse_value(value: str, tz: tzinfo) -> time | datetime | None:
@@ -261,48 +320,113 @@ def _belongs(moment: datetime, kind: Kind, day: date, next_day: bool) -> bool:
     return moment.date() == (day + ONE_DAY if next_day else day)
 
 
+def _read_entity(
+    entity: str,
+    spec: TimeSpec,
+    kind: Kind,
+    day: date,
+    next_day: bool,
+    snapshot: Snapshot,
+) -> _Reading:
+    """Read the moment an entity gives for a day, before any shift."""
+    tz = snapshot.tz
+    if entity in snapshot.calendars:
+        title = spec.event_title.casefold()
+        starts = [
+            event.start.astimezone(tz)
+            for event in snapshot.calendars[entity]
+            if not event.all_day and title in event.title.casefold()
+        ]
+        starts = [s for s in starts if _belongs(s, kind, day, next_day)]
+        return _Reading(min(starts, default=None))
+
+    if (value := snapshot.entities.get(entity)) is None:
+        return _Reading(None, readable=False)
+    parsed = parse_value(value.state, tz)
+    if isinstance(parsed, time):
+        return _Reading(place(kind, day, parsed, tz))
+    moments = list(snapshot.reached.get(entity, {}).values())
+    if parsed is not None:
+        moments.insert(0, parsed)
+    for moment in moments:
+        local = moment.astimezone(tz)
+        if _belongs(local, kind, day, next_day):
+            return _Reading(local)
+    if spec.any_day and parsed is not None:
+        other = parsed.astimezone(tz).time().replace(tzinfo=None)
+        return _Reading(place(kind, day, other, tz), other_day=True)
+    return _Reading(None)
+
+
+def _choose(
+    combine: Combine, readings: Mapping[str, _Reading]
+) -> tuple[str, datetime] | None:
+    """Choose between the sources that give a time."""
+    known = [
+        (source, reading.moment, reading.other_day)
+        for source, reading in readings.items()
+        if reading.moment is not None
+    ]
+    if not known:
+        return None
+    # The first source wins a tie. Timestamps stay right when clocks change.
+    if combine is Combine.EARLIEST:
+        chosen = min(known, key=lambda item: item[1].timestamp())
+    elif combine is Combine.LATEST:
+        chosen = max(known, key=lambda item: item[1].timestamp())
+    else:
+        # A time for the day itself goes before one borrowed from another day.
+        chosen = min(known, key=lambda item: item[2])
+    return chosen[0], chosen[1]
+
+
+def _limit(
+    moment: datetime, spec: TimeSpec, kind: Kind, day: date, tz: tzinfo
+) -> tuple[datetime, Bound | None]:
+    """Keep a moment within the limits, and tell which one changed it."""
+    if spec.not_before is not None:
+        limit = place(kind, day, spec.not_before, tz)
+        if moment.timestamp() < limit.timestamp():
+            return limit, Bound.NOT_BEFORE
+    if spec.not_after is not None:
+        limit = place(kind, day, spec.not_after, tz)
+        if moment.timestamp() > limit.timestamp():
+            return limit, Bound.NOT_AFTER
+    return moment, None
+
+
 def _resolve_time(
     spec: TimeSpec, kind: Kind, day: date, next_day: bool, snapshot: Snapshot
-) -> datetime | Problem:
+) -> _Found | Problem:
     """Turn a time specification into a moment for a day."""
     tz = snapshot.tz
+    readings: dict[str, _Reading] = {}
     if spec.fixed is not None:
-        return place(kind, day, spec.fixed, tz)
+        readings[FIXED_SOURCE] = _Reading(place(kind, day, spec.fixed, tz))
+    if spec.fixed is None or spec.combine is not Combine.FIRST:
+        for entity in spec.entities:
+            reading = _read_entity(entity, spec, kind, day, next_day, snapshot)
+            readings[entity] = reading
+        readings = {
+            source: replace(reading, moment=_shift(reading.moment, spec.offset, tz))
+            if reading.moment
+            else reading
+            for source, reading in readings.items()
+        }
 
-    other_day: time | None = None
-    problem = Problem.NO_TIME
-    for entity in spec.entities:
-        if entity in snapshot.calendars:
-            title = spec.event_title.casefold()
-            starts = [
-                event.start.astimezone(tz)
-                for event in snapshot.calendars[entity]
-                if not event.all_day and title in event.title.casefold()
-            ]
-            starts = [s for s in starts if _belongs(s, kind, day, next_day)]
-            if starts:
-                return _shift(min(starts), spec.offset, tz)
-            continue
-
-        if (value := snapshot.entities.get(entity)) is None:
-            problem = Problem.TIME_UNAVAILABLE
-            continue
-        parsed = parse_value(value.state, tz)
-        if isinstance(parsed, time):
-            return _shift(place(kind, day, parsed, tz), spec.offset, tz)
-        moments = list(snapshot.reached.get(entity, {}).values())
-        if parsed is not None:
-            moments.insert(0, parsed)
-            if other_day is None:
-                other_day = parsed.astimezone(tz).time().replace(tzinfo=None)
-        for moment in moments:
-            local = moment.astimezone(tz)
-            if _belongs(local, kind, day, next_day):
-                return _shift(local, spec.offset, tz)
-
-    if spec.any_day and other_day is not None:
-        return _shift(place(kind, day, other_day, tz), spec.offset, tz)
-    return problem
+    complete = all(reading.readable for reading in readings.values())
+    if (chosen := _choose(spec.combine, readings)) is None:
+        return Problem.NO_TIME if complete else Problem.TIME_UNAVAILABLE
+    source, moment = chosen
+    moment, bounded = _limit(moment, spec, kind, day, tz)
+    return _Found(
+        moment,
+        source,
+        bounded,
+        tuple(Candidate(name, reading.moment) for name, reading in readings.items()),
+        # The first available source is enough, the others need them all.
+        complete or spec.combine is Combine.FIRST,
+    )
 
 
 def resolve(rhythm: Rhythm, kind: Kind, day: date, snapshot: Snapshot) -> Resolution:
@@ -334,12 +458,20 @@ def resolve(rhythm: Rhythm, kind: Kind, day: date, snapshot: Snapshot) -> Resolu
                 skipped.append(Skipped(rule.name, Problem.CONDITION_UNAVAILABLE))
             if not met:
                 continue
-            moment = _resolve_time(spec, kind, day, next_day, snapshot)
-            if isinstance(moment, Problem):
-                skipped.append(Skipped(rule.name, moment))
+            found = _resolve_time(spec, kind, day, next_day, snapshot)
+            if isinstance(found, Problem):
+                skipped.append(Skipped(rule.name, found))
                 continue
             return Resolution(
-                moment, Reason.RULE, rule.name, current.name, tuple(skipped)
+                found.moment,
+                Reason.RULE,
+                rule.name,
+                current.name,
+                tuple(skipped),
+                found.source,
+                found.bounded,
+                found.candidates,
+                found.complete,
             )
 
         if (default := current.defaults.get(kind)) is not None:

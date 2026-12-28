@@ -79,45 +79,76 @@
         },
         "wake": {
           "title": "Wake-up time",
-          "description": "Give either a fixed time, or entities that provide one.",
+          "description": "Give a fixed time, or entities that provide one. To compare both, choose the earliest or the latest.",
           "data": {
             "time": "Fixed time",
             "time_entities": "Entities giving the time",
+            "combine": "Combine times",
             "offset": "Shift",
             "event_title": "Event title contains",
             "any_day": "Accept a time from another day"
           },
           "data_description": {
-            "time_entities": "The first one that gives a time for the day is used. For a calendar, this is the start of the first event of the day, all-day events excluded.",
-            "offset": "Minutes added to the time of the entity. Use a negative number for earlier.",
+            "time_entities": "Their order only matters with \"First available\". For a calendar, this is the start of the first event of the day, all-day events excluded.",
+            "combine": "How to choose between the fixed time and the entities: the first available, the earliest or the latest.",
+            "offset": "Minutes added to the time of each entity. Use a negative number for earlier. With the earliest or the latest, the fixed time is shifted too: 07:00 with -60 counts as 06:00.",
             "event_title": "For calendars. Leave empty to accept any event.",
             "any_day": "If an entity only gives the date and time of another day, keep its time of day. Suits times that change little from one day to the next."
+          },
+          "sections": {
+            "bounds": {
+              "name": "Limits",
+              "data": {
+                "not_before": "Not before",
+                "not_after": "Not after"
+              },
+              "data_description": {
+                "not_before": "The resulting time is never earlier.",
+                "not_after": "The resulting time is never later."
+              }
+            }
           }
         },
         "bed": {
           "title": "Bedtime",
-          "description": "Give either a fixed time, or entities that provide one. A bedtime before noon is past midnight, during the following night.",
+          "description": "Give a fixed time, or entities that provide one. To compare both, choose the earliest or the latest. A bedtime before noon is past midnight, during the following night.",
           "data": {
             "evaluated_day": "Day to look at",
             "time": "Fixed time",
             "time_entities": "Entities giving the time",
+            "combine": "Combine times",
             "offset": "Shift",
             "event_title": "Event title contains",
             "any_day": "Accept a time from another day"
           },
           "data_description": {
             "evaluated_day": "Conditions and entities are read for this day. Choose the next day for \"the evening before a school day\".",
-            "time_entities": "The first one that gives a time for the day is used. For a calendar, this is the start of the first event of the day, all-day events excluded.",
-            "offset": "Minutes added to the time of the entity. Use a negative number for earlier.",
+            "time_entities": "Their order only matters with \"First available\". For a calendar, this is the start of the first event of the day, all-day events excluded.",
+            "combine": "How to choose between the fixed time and the entities: the first available, the earliest or the latest.",
+            "offset": "Minutes added to the time of each entity. Use a negative number for earlier. With the earliest or the latest, the fixed time is shifted too: 07:00 with -60 counts as 06:00.",
             "event_title": "For calendars. Leave empty to accept any event.",
             "any_day": "If an entity only gives the date and time of another day, keep its time of day. Suits times that change little from one day to the next."
+          },
+          "sections": {
+            "bounds": {
+              "name": "Limits",
+              "data": {
+                "not_before": "Not before",
+                "not_after": "Not after"
+              },
+              "data_description": {
+                "not_before": "The resulting time is never earlier.",
+                "not_after": "The resulting time is never later. Before noon, the limit is past midnight."
+              }
+            }
           }
         }
       },
       "error": {
         "dates_reversed": "This date is before the start date.",
         "state_required": "Enter the expected state.",
-        "one_time_source": "Give either a fixed time or entities, not both.",
+        "one_time_source": "Give a fixed time or entities. To use both, choose the earliest or the latest.",
+        "bounds_reversed": "\"Not before\" must come before \"Not after\".",
         "state_next_day": "The state condition only knows today. Add an attribute for tomorrow, or choose the same day."
       },
       "abort": { "reconfigure_successful": "The rule has been changed." }
@@ -145,6 +176,9 @@
     "calendar_is": {
       "options": { "event": "An event is in progress", "no_event": "No event is in progress" }
     },
+    "combine": {
+      "options": { "first": "First available", "earliest": "Earliest", "latest": "Latest" }
+    },
     "evaluated_day": { "options": { "same_day": "Same day", "next_day": "Next day" } }
   },
   "entity": {
@@ -160,6 +194,11 @@
           },
           "rule": { "name": "Rule" },
           "rhythm": { "name": "Rhythm" },
+          "source": { "name": "Source" },
+          "bounded": {
+            "name": "Limit applied",
+            "state": { "not_before": "Not before", "not_after": "Not after" }
+          },
           "skipped_rules": { "name": "Skipped rules" }
         }
       },
@@ -173,12 +212,24 @@
           },
           "rule": { "name": "Rule" },
           "rhythm": { "name": "Rhythm" },
+          "source": { "name": "Source" },
+          "bounded": {
+            "name": "Limit applied",
+            "state": { "not_before": "Not before", "not_after": "Not after" }
+          },
           "skipped_rules": { "name": "Skipped rules" }
         }
       },
       "rule": {
         "name": "Rule in effect",
-        "state": { "override": "Override", "default": "Default time" }
+        "state": { "override": "Override", "default": "Default time" },
+        "state_attributes": {
+          "source": { "name": "Source" },
+          "bounded": {
+            "name": "Limit applied",
+            "state": { "not_before": "Not before", "not_after": "Not after" }
+          }
+        }
       }
     }
   },
@@ -198,7 +249,7 @@
   "services": {
     "get_schedule": {
       "name": "Get schedule",
-      "description": "Returns the wake-up time, the bedtime and the rule applied for a range of days.",
+      "description": "Returns the wake-up time, the bedtime, the rule applied and the source of the time for a range of days.",
       "fields": {
         "config_entry_id": { "name": "Rhythm", "description": "The rhythm to read." },
         "start_date": { "name": "First day", "description": "Today if empty." },

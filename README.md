@@ -8,6 +8,7 @@ A Home Assistant integration that works out when each household, room or person 
 
 - **Ordered rules**: days of the week, workdays, calendars, dates, state of an entity.
 - **Fixed or variable times**: 7:00, or "one hour before the first lesson", or "30 minutes before dawn".
+- **Combine and limit times**: "dawn or 7:00, whichever is earlier, but never before 6:00" ([examples](docs/guide.en.md#combine-and-limit-times)).
 - **Inheritance**: a room follows the household, except for what you set for it.
 - **The next day matters**: go to bed earlier before a school day.
 - **Overrides**: change a single day without touching the rules.

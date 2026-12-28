@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from datetime import time
 from typing import Any
 
 import voluptuous as vol
@@ -16,6 +17,7 @@ from homeassistant.config_entries import (
 )
 from homeassistant.const import CONF_NAME
 from homeassistant.core import callback
+from homeassistant.data_entry_flow import section
 from homeassistant.helpers import selector
 
 from .const import (
@@ -26,14 +28,18 @@ from .const import (
     CONF_APPLIES_TO,
     CONF_BED,
     CONF_BED_DEFAULT,
+    CONF_BOUNDS,
     CONF_CALENDAR_ENTITY,
     CONF_CALENDAR_IS,
     CONF_CALENDAR_TITLE,
+    CONF_COMBINE,
     CONF_DATE_FROM,
     CONF_DATE_TO,
     CONF_EVALUATED_DAY,
     CONF_EVENT_TITLE,
     CONF_MATCH,
+    CONF_NOT_AFTER,
+    CONF_NOT_BEFORE,
     CONF_OFFSET,
     CONF_ORDER,
     CONF_PARENT,
@@ -58,6 +64,7 @@ from .const import (
     WORKDAY_OFF,
     WORKDAY_ON,
 )
+from .engine import NOON, Combine
 from .model import entry_chain
 
 SUGGESTED_DEFAULTS = {CONF_WAKE_DEFAULT: "07:00:00", CONF_BED_DEFAULT: "22:30:00"}
@@ -228,6 +235,9 @@ TIME_FIELDS: dict[Any, Any] = {
     vol.Optional(CONF_TIME_ENTITIES): selector.EntitySelector(
         selector.EntitySelectorConfig(domain=TIME_DOMAINS, multiple=True)
     ),
+    vol.Required(CONF_COMBINE, default=Combine.FIRST.value): _choice(
+        CONF_COMBINE, [item.value for item in Combine]
+    ),
     vol.Optional(CONF_OFFSET, default=0): selector.NumberSelector(
         selector.NumberSelectorConfig(
             min=-1440,
@@ -240,6 +250,10 @@ TIME_FIELDS: dict[Any, Any] = {
     vol.Optional(CONF_EVENT_TITLE): selector.TextSelector(),
     vol.Optional(CONF_ANY_DAY, default=False): selector.BooleanSelector(),
 }
+BOUNDS = (CONF_NOT_BEFORE, CONF_NOT_AFTER)
+BOUNDS_SCHEMA = vol.Schema(
+    {vol.Optional(key): selector.TimeSelector() for key in BOUNDS}
+)
 WAKE_SCHEMA = vol.Schema(TIME_FIELDS)
 BED_SCHEMA = vol.Schema(
     {
@@ -347,7 +361,9 @@ class RuleSubentryFlow(ConfigSubentryFlow):
     ) -> SubentryFlowResult:
         """Set the wake-up time."""
         errors: dict[str, str] = {}
-        if user_input is not None and not (errors := _check_time(user_input)):
+        if user_input is not None and not (
+            errors := _check_time(user_input, past_midnight=False)
+        ):
             self._data[CONF_WAKE] = _clean_time(user_input)
             if self._applies == APPLIES_BOTH:
                 return await self.async_step_bed()
@@ -360,7 +376,7 @@ class RuleSubentryFlow(ConfigSubentryFlow):
         """Set the bedtime."""
         errors: dict[str, str] = {}
         if user_input is not None:
-            errors = _check_time(user_input)
+            errors = _check_time(user_input, past_midnight=True)
             if (
                 user_input[CONF_EVALUATED_DAY] == NEXT_DAY
                 and self._data.get(CONF_STATE_ENTITY)
@@ -381,13 +397,25 @@ class RuleSubentryFlow(ConfigSubentryFlow):
         user_input: dict[str, Any] | None,
         errors: dict[str, str],
     ) -> SubentryFlowResult:
+        if user_input is not None:
+            suggested = user_input
+        else:
+            current = self._current.get(step_id, {})
+            limits = {key: current[key] for key in BOUNDS if key in current}
+            suggested = {**current, CONF_BOUNDS: limits}
+        # The section is open when it holds something.
+        collapsed = not any(suggested.get(CONF_BOUNDS, {}).values())
         return self.async_show_form(
             step_id=step_id,
             data_schema=self.add_suggested_values_to_schema(
-                schema,
-                user_input
-                if user_input is not None
-                else self._current.get(step_id, {}),
+                schema.extend(
+                    {
+                        vol.Optional(CONF_BOUNDS): section(
+                            BOUNDS_SCHEMA, {"collapsed": collapsed}
+                        )
+                    }
+                ),
+                suggested,
             ),
             errors=errors,
         )
@@ -420,22 +448,38 @@ def _clean_conditions(user_input: dict[str, Any]) -> dict[str, Any]:
     return data
 
 
-def _check_time(user_input: dict[str, Any]) -> dict[str, str]:
-    """Require a fixed time or entities, not both."""
-    if bool(user_input.get(CONF_TIME)) == bool(user_input.get(CONF_TIME_ENTITIES)):
+def _check_time(user_input: dict[str, Any], *, past_midnight: bool) -> dict[str, str]:
+    """Require a source, only one kind of it unless they are compared."""
+    fixed, entities = user_input.get(CONF_TIME), user_input.get(CONF_TIME_ENTITIES)
+    compared = user_input[CONF_COMBINE] != Combine.FIRST
+    if not (fixed or entities) or (fixed and entities and not compared):
         return {"base": "one_time_source"}
+
+    limits = user_input.get(CONF_BOUNDS, {})
+    if all(limits.get(key) for key in BOUNDS):
+        first, last = (time.fromisoformat(limits[key]) for key in BOUNDS)
+        # A bedtime before noon comes after those of the evening.
+        if (past_midnight and first < NOON, first) > (
+            past_midnight and last < NOON,
+            last,
+        ):
+            return {"base": "bounds_reversed"}
     return {}
 
 
 def _clean_time(user_input: dict[str, Any]) -> dict[str, Any]:
     """Keep only what the chosen kind of time uses."""
+    limits = user_input.get(CONF_BOUNDS, {})
+    data: dict[str, Any] = {key: limits[key] for key in BOUNDS if limits.get(key)}
     if fixed := user_input.get(CONF_TIME):
-        return {CONF_TIME: fixed}
-    data: dict[str, Any] = {
-        CONF_TIME_ENTITIES: user_input[CONF_TIME_ENTITIES],
-        CONF_OFFSET: int(user_input.get(CONF_OFFSET, 0)),
-        CONF_ANY_DAY: user_input.get(CONF_ANY_DAY, False),
-    }
-    if title := user_input.get(CONF_EVENT_TITLE):
-        data[CONF_EVENT_TITLE] = title
+        data[CONF_TIME] = fixed
+    if (combine := user_input[CONF_COMBINE]) != Combine.FIRST:
+        data[CONF_COMBINE] = combine
+        data[CONF_OFFSET] = int(user_input.get(CONF_OFFSET, 0))
+    if entities := user_input.get(CONF_TIME_ENTITIES):
+        data[CONF_TIME_ENTITIES] = entities
+        data[CONF_OFFSET] = int(user_input.get(CONF_OFFSET, 0))
+        data[CONF_ANY_DAY] = user_input.get(CONF_ANY_DAY, False)
+        if title := user_input.get(CONF_EVENT_TITLE):
+            data[CONF_EVENT_TITLE] = title
     return data
